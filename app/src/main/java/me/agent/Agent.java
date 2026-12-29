@@ -18,7 +18,7 @@ import java.nio.charset.StandardCharsets;
 
 public class Agent extends AccessibilityService {
   static Agent instance;
-  static final String MODEL = "gemini-3.6-flash";
+  static final String MODEL = "gemini-3.8-flash";
   final Handler ui = new Handler(Looper.getMainLooper());
   volatile int runId;
   View stopButton, confirmBox;
@@ -35,7 +35,15 @@ public class Agent extends AccessibilityService {
 
   void run(String k, String g) {
     stop(null);
-    key = k; goal = g; history = "";
+    if (k == null || k.trim().isEmpty()) {
+      Toast.makeText(this, "أدخل مفتاح Gemini API أولاً", Toast.LENGTH_LONG).show();
+      return;
+    }
+    if (g == null || g.trim().isEmpty()) {
+      Toast.makeText(this, "اكتب المهمة أولاً", Toast.LENGTH_LONG).show();
+      return;
+    }
+    key = k.trim(); goal = g.trim(); history = "";
     Button b = new Button(this);
     b.setText("⏹ إيقاف");
     b.setOnClickListener(v -> stop("أوقفته"));
