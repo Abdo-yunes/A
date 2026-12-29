@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
 
     button(l, "🎙️ ابدأ / أوقف الاستماع المحلي", () -> toggleVoice());
     button(l, "▶ ابدأ المساعد المحلي", () -> startTask());
-    setContentView(l);
+    ScrollView scroll = new ScrollView(this);\n    scroll.addView(l);\n    setContentView(scroll);
   }
 
   @Override protected void onResume() {
