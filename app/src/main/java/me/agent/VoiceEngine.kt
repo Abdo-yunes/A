@@ -26,6 +26,21 @@ object VoiceEngine {
 
     @JvmStatic fun isLoaded(): Boolean = model != null
 
+    @JvmStatic fun loadExisting(outputPath: String, callback: Callback) {
+        scope.launch {
+            try {
+                val directory = File(outputPath)
+                require(File(directory, "am/final.mdl").isFile) { "نموذج الصوت غير موجود أو غير مكتمل" }
+                val loaded = withContext(Dispatchers.IO) { Model(directory.absolutePath) }
+                model?.close()
+                model = loaded
+                callback.done(null, null)
+            } catch (t: Throwable) {
+                callback.done(null, t.message ?: "تعذر تحميل نموذج الصوت")
+            }
+        }
+    }
+
     @JvmStatic fun prepare(zipPath: String, outputPath: String, callback: Callback) {
         scope.launch {
             try {
