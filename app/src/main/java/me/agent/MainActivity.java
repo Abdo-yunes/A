@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
     l.addView(title);
 
     TextView notice = new TextView(this);
-    notice.setText("مساعد صوتي تجريبي يعمل عبر الإنترنت باستخدام Gemini. عند تنفيذ المهمة قد تُرسل صورة الشاشة والنصوص الظاهرة إلى Google لتحليلها. لا تستخدمه أثناء إدخال كلمات المرور أو المعلومات الخاصة.");
+    notice.setText("نسخة تجريبية عبر الإنترنت وليست Offline. تحتاج مفتاح Gemini واتصال إنترنت. قد تُرسل صورة الشاشة أو النصوص الظاهرة إلى Google. لا تستخدمها مع الحسابات أو البيانات الخاصة أو كلمات المرور. سيطلب التطبيق موافقتك قبل كل إجراء على الهاتف.");
     notice.setTextSize(15);
     notice.setPadding(0, 0, 0, 18);
     l.addView(notice);
