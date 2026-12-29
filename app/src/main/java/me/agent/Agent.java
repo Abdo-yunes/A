@@ -166,24 +166,34 @@ public class Agent extends AccessibilityService {
   void handle(int id, int n, JSONObject a, int w, int h) {
     if (id != runId) return;
     String action = a.optString("action");
-    if (action.equals("done")) { stop("خلصت: " + a.optString("why")); return; }
-    if (!a.optBoolean("sensitive")) { act(id, n, a, w, h); return; }
+    if (action.equals("done")) { stop("انتهت المهمة: " + a.optString("why")); return; }
+    // Never trust the model's sensitive flag. Ask the user before EVERY phone action.
+    if (!action.equals("tap") && !action.equals("swipe") && !action.equals("type")
+        && !action.equals("open") && !action.equals("remember")
+        && !action.equals("back") && !action.equals("home") && !action.equals("wait")) {
+      stop("أمر غير معروف؛ أوقفت التنفيذ");
+      return;
+    }
     LinearLayout box = new LinearLayout(this);
+    box.setPadding(24, 18, 24, 18);
     box.setOrientation(LinearLayout.VERTICAL);
     box.setBackgroundColor(Color.BLACK);
     TextView t = new TextView(this);
     t.setTextColor(Color.WHITE);
-    t.setText("تأكيد: " + a.optString("why") + " " + a.optString("text"));
+    String detail = action.equals("type") || action.equals("open") || action.equals("remember")
+        ? a.optString("text") : a.optString("why");
+    t.setText("راجع قبل التنفيذ\nالإجراء: " + action + "\nالتفاصيل: " + detail
+        + "\nقد يؤثر هذا على ما يظهر في هاتفك. لا توافق إلا إذا فهمت الإجراء.");
     Button yes = new Button(this);
-    yes.setText("موافق");
+    yes.setText("تنفيذ هذا الإجراء");
     yes.setOnClickListener(v -> {
-      getSystemService(WindowManager.class).removeView(box);
+      try { getSystemService(WindowManager.class).removeView(box); } catch (Exception ignored) {}
       confirmBox = null;
-      ui.postDelayed(() -> act(id, n, a, w, h), 500);
+      ui.postDelayed(() -> act(id, n, a, w, h), 300);
     });
     Button no = new Button(this);
-    no.setText("لأ");
-    no.setOnClickListener(v -> stop("لغيت العملية"));
+    no.setText("إيقاف المهمة");
+    no.setOnClickListener(v -> stop("أوقفت المهمة بناءً على طلبك"));
     box.addView(t); box.addView(yes); box.addView(no);
     confirmBox = box;
     overlay(box, Gravity.BOTTOM);
