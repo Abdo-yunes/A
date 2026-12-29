@@ -1,19 +1,17 @@
-# مساعدي — Android project
+# مساعدي — مشروع Android
 
-This branch contains the Android project baseline and cloud-build setup.
+## ما يعمل حالياً
+- واجهة عربية لإدخال الأمر أو إملائه بالصوت.
+- خدمة Android Accessibility لتنفيذ بعض التفاعلات بعد تفعيلها من إعدادات الجهاز.
+- تحليل الشاشة وتنفيذ المهام عبر Gemini على الإنترنت.
+- تأكيد صريح قبل بدء المهمة، وتنبيه واضح بأن صور الشاشة والنصوص الظاهرة قد تُرسل إلى Google.
+- طلب مفتاح Gemini API واتصال بالإنترنت ضروريان لوظائف الذكاء.
 
-## Current status
-- The original Java Android source is being transferred from the user-provided archive.
-- A GitHub Actions workflow will attempt a debug APK build.
-- The original agent uses Gemini over the internet. It is **not yet an offline AI assistant**.
-- No local model weights, native inference runtime, offline speech recognition model, or offline Arabic voice model are included yet.
+## ما لم يكتمل بعد
+- هذا الإصدار ليس مساعداً ذكياً محلياً ولا يعمل دون إنترنت.
+- لا يتضمن نموذج GGUF أو llama.cpp مدمجاً.
+- التعرف على الكلام يعتمد على خدمة التعرف المتاحة في الهاتف، وليس نموذجاً عربياً محلياً مضمّناً.
+- لم يُختبر التطبيق على جهاز فعلي بعد.
 
-## Planned offline architecture
-1. Local language model runtime (GGUF), selected after device performance tests.
-2. Offline speech-to-text and offline text-to-speech.
-3. On-device conversation memory.
-4. Permissioned Android accessibility actions.
-5. Optional local image understanding, subject to device memory and performance.
-
-## Safety
-The original source can transmit screen content to Gemini. Do not enter passwords or sensitive information while using that original network-backed behavior.
+## الخصوصية والسلامة
+لا تستخدمه على شاشات كلمات المرور أو البيانات الخاصة. لا توافق على أي إجراء حساس إلا بعد قراءة وصفه. مفتاح Gemini محفوظ حالياً في تفضيلات التطبيق، لذلك لا تشارك الجهاز أو نسخة التطبيق مع الآخرين.
