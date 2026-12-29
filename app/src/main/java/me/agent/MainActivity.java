@@ -131,17 +131,24 @@ public class MainActivity extends Activity {
   }
 
   void prepareVoiceModel() {
+    File destination = new File(getFilesDir(), "vosk-ar");
+    File installed = new File(destination, "am/final.mdl");
+    VoiceEngine.Callback callback = new VoiceEngine.Callback() {
+      @Override public void done(String text, String error) {
+        if (error != null) toast("تعذر تجهيز الصوت: " + error);
+        else toast("أصبح التعرف على الكلام العربي جاهزاً دون إنترنت");
+        refreshStatus();
+      }
+    };
+    if (installed.isFile()) {
+      toast("جارٍ تحميل نموذج الصوت من ذاكرة الهاتف...");
+      VoiceEngine.loadExisting(destination.getAbsolutePath(), callback);
+      return;
+    }
     File zip = new File(getExternalFilesDir("models"), VOICE_ZIP);
     if (!zip.isFile() || zip.length() < 250_000_000L) { toast("نزّل نموذج الصوت أولاً"); return; }
     toast("جارٍ فك ضغط نموذج الصوت وتحضيره...");
-    VoiceEngine.prepare(zip.getAbsolutePath(), new File(getFilesDir(), "vosk-ar").getAbsolutePath(),
-      new VoiceEngine.Callback() {
-        @Override public void done(String text, String error) {
-          if (error != null) toast("تعذر تجهيز الصوت: " + error);
-          else toast("أصبح التعرف على الكلام العربي يعمل دون إنترنت");
-          refreshStatus();
-        }
-      });
+    VoiceEngine.prepare(zip.getAbsolutePath(), destination.getAbsolutePath(), callback);
   }
 
   void toggleVoice() {
