@@ -19,7 +19,7 @@ public class MainActivity extends Activity {
   EditText task;
   TextView status;
   static final String MODEL_FILE = "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf";
-  static final String MODEL_URL = "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf";
+  static final String MODEL_URL = "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/d71b21e09fe053c278d73092a855b8a99684693a/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf";
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
