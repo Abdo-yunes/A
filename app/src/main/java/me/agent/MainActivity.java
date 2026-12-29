@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
       moveTaskToBack(true);
       Agent.instance.run(k, task.getText().toString());
     });
+    button(l, "📞 محادثة مباشرة وكاميرا", () -> startActivity(new Intent(this, LiveActivity.class)));
     setContentView(l);
   }
 

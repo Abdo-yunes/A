@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>مساعدي</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui,sans-serif}
+body{margin:0;background:#0d1117;color:#e6edf3;height:100dvh;display:flex;flex-direction:column;padding:12px;gap:10px}
+video{width:100%;max-height:35dvh;border-radius:14px;display:none;background:#000}
+#log{flex:1;overflow:auto;line-height:1.7}
+.me{color:#7ee787}
+.bar{display:flex;gap:8px;flex-wrap:wrap}
+button,input{border:0;border-radius:12px;padding:14px;font-size:16px}
+button{flex:1;background:#21262d;color:#fff}
+#call{background:#238636}
+input{width:100%;background:#161b22;color:#fff}
+</style>
+</head>
+<body>
+<div id="status">جاهز</div>
+<video id="video" autoplay muted playsinline></video>
+<div id="log"></div>
+<input id="key" type="password" placeholder="الصق مفتاح Gemini API هون">
+<div class="bar">
+<button id="call">📞 ابدأ</button>
+<button id="cam">📷 كاميرا</button>
+<button id="flip">🔄 اقلب</button>
+<button id="forget">🧹 امسح الذاكرة</button>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+$('key').value=store.get('key')||'';
+let ws,mic,inCtx,outCtx,camStream,timer,facing='environment',playAt=0,sources=[],active=false,handle=null,lastLine;
+
+const status=t=>$('status').textContent=t;
+function line(who,text){
+  if(!lastLine||lastLine.dataset.who!==who){
+    lastLine=document.createElement('p');lastLine.dataset.who=who;lastLine.className=who;$('log').append(lastLine);
+  }
+  lastLine.textContent+=text;$('log').scrollTop=1e9;
+}
+const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
+const b64=buf=>{let s='';new Uint8Array(buf).forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
+const memories=()=>{try{return JSON.parse(store.get('mem')||'[]')}catch{return[]}};
+
+function connect(){
+  const key=$('key').value.trim();
+  const sock=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(key));
+  ws=sock;
+  sock.onopen=()=>send({setup:{
+    model:'models/gemini-3.1-flash-live-preview',
+    generationConfig:{responseModalities:['AUDIO']},
+    systemInstruction:{parts:[{text:'أنت مساعد شخصي ودود. احك بلهجة المستخدم. إذا طلب منك تتذكر شي استعمل save_memory. التاريخ: '+new Date().toLocaleString('ar')+'. ذاكرتك: '+memories().join(' | ')}]},
+    tools:[{googleSearch:{}},{functionDeclarations:[{name:'save_memory',description:'حفظ معلومة عن المستخدم',parameters:{type:'OBJECT',properties:{fact:{type:'STRING'}},required:['fact']}},{name:'run_phone_task',description:'ينفذ أمر على تلفون المستخدم، فقط عندما يطلب المستخدم ذلك بنفسه',parameters:{type:'OBJECT',properties:{task:{type:'STRING'}},required:['task']}}]}],
+    inputAudioTranscription:{},outputAudioTranscription:{},
+    contextWindowCompression:{slidingWindow:{}},
+    sessionResumption:handle?{handle}:{}
+  }});
+  sock.onmessage=async e=>{
+    const m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text());
+    if(m.setupComplete)status('🟢 عم اسمعك');
+    if(m.sessionResumptionUpdate?.resumable)handle=m.sessionResumptionUpdate.newHandle;
+    if(m.goAway)sock.close();
+    for(const f of m.toolCall?.functionCalls||[]){
+      if(f.name==='save_memory')store.set('mem',JSON.stringify([...memories(),f.args.fact]));
+      if(f.name==='run_phone_task')window.Phone?.run($('key').value.trim(),f.args.task);
+      send({toolResponse:{functionResponses:[{id:f.id,name:f.name,response:{result:'تم'}}]}});
+    }
+    const c=m.serverContent;if(!c)return;
+    if(c.interrupted)stopAudio();
+    if(c.inputTranscription)line('me',c.inputTranscription.text);
+    if(c.outputTranscription)line('ai',c.outputTranscription.text);
+    for(const p of c.modelTurn?.parts||[])if(p.inlineData)play(p.inlineData.data);
+  };
+  sock.onclose=e=>{
+    if(!active||sock!==ws)return;
+    if(handle){status('عم أعيد الاتصال...');setTimeout(()=>active&&connect(),800);}
+    else{stop();status('انقطع الاتصال: '+(e.reason||e.code));}
+  };
+}
+
+function play(data){
+  const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+  const pcm=new Int16Array(bytes.buffer);
+  const buf=outCtx.createBuffer(1,pcm.length,24000);
+  buf.getChannelData(0).set(Float32Array.from(pcm,v=>v/32768));
+  const s=outCtx.createBufferSource();s.buffer=buf;s.connect(outCtx.destination);
+  playAt=Math.max(playAt,outCtx.currentTime);s.start(playAt);playAt+=buf.duration;
+  sources.push(s);s.onended=()=>sources=sources.filter(x=>x!==s);
+}
+function stopAudio(){sources.forEach(s=>s.stop());sources=[];playAt=0;}
+
+async function start(){
+  if(!$('key').value.trim())return status('حط المفتاح أولاً');
+  store.set('key',$('key').value.trim());
+  try{
+    outCtx=new AudioContext();inCtx=new AudioContext();
+    mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+    const code=`registerProcessor('pcm',class extends AudioWorkletProcessor{
+      constructor(){super();this.b=[];this.pos=0}
+      process([i]){const d=i[0];if(!d)return true;const step=sampleRate/16000;
+        for(;this.pos<d.length;this.pos+=step)this.b.push(Math.max(-1,Math.min(1,d[Math.floor(this.pos)]))*32767);
+        this.pos-=d.length;
+        if(this.b.length>=1600){const a=Int16Array.from(this.b);this.b=[];this.port.postMessage(a.buffer,[a.buffer])}
+        return true}})`;
+    await inCtx.audioWorklet.addModule(URL.createObjectURL(new Blob([code],{type:'text/javascript'})));
+    const node=new AudioWorkletNode(inCtx,'pcm');
+    node.port.onmessage=e=>send({realtimeInput:{audio:{data:b64(e.data),mimeType:'audio/pcm;rate=16000'}}});
+    inCtx.createMediaStreamSource(mic).connect(node);
+    node.connect(inCtx.destination);
+  }catch(e){stop();return status('مشكلة بالمايك: '+e.message);}
+  active=true;handle=null;$('call').textContent='⏹ أوقف';status('عم أتصل...');connect();
+}
+function stop(){
+  active=false;ws?.close();stopCam();stopAudio();
+  mic?.getTracks().forEach(t=>t.stop());inCtx?.close();outCtx?.close();mic=inCtx=outCtx=null;
+  $('call').textContent='📞 ابدأ';status('جاهز');
+}
+async function startCam(){
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}});}
+  catch(e){return status('مشكلة بالكاميرا: '+e.message);}
+  const v=$('video');v.srcObject=camStream;v.style.display='block';
+  const cv=document.createElement('canvas');
+  timer=setInterval(()=>{
+    if(!v.videoWidth)return;
+    const k=Math.min(1,768/v.videoWidth);cv.width=v.videoWidth*k;cv.height=v.videoHeight*k;
+    cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height);
+    send({realtimeInput:{video:{data:cv.toDataURL('image/jpeg',.7).split(',')[1],mimeType:'image/jpeg'}}});
+  },1000);
+}
+function stopCam(){clearInterval(timer);camStream?.getTracks().forEach(t=>t.stop());camStream=null;$('video').style.display='none';}
+
+$('call').onclick=()=>active?stop():start();
+$('cam').onclick=()=>camStream?stopCam():active?startCam():status('ابدأ المكالمة أولاً');
+$('flip').onclick=()=>{facing=facing==='user'?'environment':'user';if(camStream){stopCam();startCam();}};
+$('forget').onclick=()=>{store.set('mem','[]');handle=null;status('انمسحت الذاكرة');};
+</script>
+</body>
+</html>
