@@ -112,7 +112,7 @@ public class MainActivity extends Activity {
     dir.mkdirs();
     File target = new File(dir, VOICE_ZIP);
     if (target.isFile() && target.length() > 250_000_000L) { toast("نموذج الصوت موجود مسبقاً"); return; }
-    if (dir.getUsableSpace() < 800_000_000L) { toast("لتنزيل وفك ضغط نموذج الصوت وفر 800 MB على الأقل"); return; }
+    if (dir.getUsableSpace() < 400_000_000L || getFilesDir().getUsableSpace() < 800_000_000L) { toast("لتنزيل وفك ضغط نموذج الصوت وفر 800 MB على الأقل في ذاكرة الهاتف"); return; }
     new AlertDialog.Builder(this)
       .setTitle("تنزيل نموذج الصوت العربي")
       .setMessage("سيتم تنزيل نموذج عربي حجمه نحو 333 MB. التنزيل مرة واحدة، وبعد تجهيزه يعمل التعرف على الكلام دون إنترنت.")
