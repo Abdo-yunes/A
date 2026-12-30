@@ -1,0 +1,8 @@
+<resources>
+ <color name="app_navy">#071329</color>
+ <color name="app_surface">#101F3B</color>
+ <color name="app_surface_2">#172B4D</color>
+ <color name="app_cyan">#21D4FD</color>
+ <color name="app_text">#F3F7FF</color>
+ <color name="app_muted">#A9B8D0</color>
+</resources>
