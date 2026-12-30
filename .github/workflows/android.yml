@@ -1,4 +1,4 @@
-name: Android APK
+name: Android QA and APK
 on:
   workflow_dispatch:
   push:
@@ -7,9 +7,9 @@ permissions:
   contents: read
   actions: write
 jobs:
-  build:
+  verify-and-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,12 +22,29 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
+      - name: Run unit tests
+        run: gradle --no-daemon testDebugUnitTest
+      - name: Run Android lint
+        run: gradle --no-daemon lintDebug
+      - name: Build installable debug APK
         run: gradle --no-daemon assembleDebug
-      - name: Upload APK
+      - name: Verify APK signature and package structure
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+          test -n "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
+          sha256sum "$APK" | tee app/build/outputs/apk/debug/SHA256SUMS.txt
+          printf 'APK_PATH=%s\n' "$APK" >> "$GITHUB_ENV"
+      - name: Upload verified APK and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: my-agent-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: my-agent-qa-debug-apk
+          path: |
+            ${{ env.APK_PATH }}
+            app/build/outputs/apk/debug/SHA256SUMS.txt
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
