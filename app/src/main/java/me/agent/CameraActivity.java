@@ -1,7 +1,7 @@
 package me.agent;
 
 import android.Manifest;
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -27,7 +27,7 @@ import java.io.File;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class CameraActivity extends Activity {
+public class CameraActivity extends ComponentActivity {
   private static final int REQUEST_CAMERA = 71;
   private PreviewView previewView;
   private ImageCapture imageCapture;
