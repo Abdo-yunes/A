@@ -11,6 +11,10 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.ViewGroup;
+import android.view.Gravity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.widget.*;
 import java.io.File;
 
@@ -26,44 +30,119 @@ public class MainActivity extends Activity {
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
-    LinearLayout l = new LinearLayout(this);
-    l.setOrientation(LinearLayout.VERTICAL);
-    l.setPadding(32, 36, 32, 28);
+    getWindow().setStatusBarColor(Color.rgb(7,19,41));
+    getWindow().setNavigationBarColor(Color.rgb(7,19,41));
 
-    TextView title = new TextView(this);
-    title.setText("مساعدي — ذكاء محلي");
-    title.setTextSize(26);
-    title.setPadding(0, 0, 0, 14);
-    l.addView(title);
+    ScrollView scroll = new ScrollView(this);
+    scroll.setFillViewport(true);
+    scroll.setBackgroundColor(Color.rgb(7,19,41));
+    LinearLayout page = new LinearLayout(this);
+    page.setOrientation(LinearLayout.VERTICAL);
+    page.setPadding(dp(20), dp(22), dp(20), dp(24));
 
-    TextView notice = new TextView(this);
-    notice.setText("بعد تنزيل النماذج مرة واحدة، يعمل الذكاء الاصطناعي والتعرف على الكلام بالعربية محلياً دون إنترنت. نموذج الذكاء نحو 398 MB، ونموذج الصوت نحو 333 MB. التنزيل يحتاج إنترنت ومساحة تخزين. لا تُرسل المحادثة أو الشاشة إلى خادم ذكاء اصطناعي. النطق يعتمد على صوت Android المثبت وقد يحتاج تنزيل صوت عربي من إعدادات النظام.");
-    notice.setTextSize(14);
-    l.addView(notice);
+    LinearLayout hero = panel();
+    hero.setOrientation(LinearLayout.VERTICAL);
+    hero.setPadding(dp(20), dp(20), dp(20), dp(22));
+    hero.setBackground(gradient(0xFF142D58, 0xFF0B1934, 24));
+    LinearLayout brand = new LinearLayout(this);
+    brand.setGravity(Gravity.CENTER_VERTICAL);
+    ImageView logo = new ImageView(this);
+    logo.setImageResource(me.agent.R.drawable.ic_launcher);
+    brand.addView(logo, new LinearLayout.LayoutParams(dp(76), dp(76)));
+    LinearLayout brandText = new LinearLayout(this);
+    brandText.setOrientation(LinearLayout.VERTICAL);
+    brandText.setPadding(dp(14), 0, 0, 0);
+    TextView name = text("مساعدي", 28, 0xFFFFFFFF, true);
+    TextView tag = text("مساعدك الذكي • يعمل محلياً", 13, 0xFFBBD5F5, false);
+    brandText.addView(name);
+    brandText.addView(tag);
+    brand.addView(brandText, new LinearLayout.LayoutParams(0, -2, 1));
+    hero.addView(brand);
+    TextView intro = text("تحكّم أسهل. خصوصية أعلى.\nأوامرك تبقى على هاتفك.", 18, 0xFFFFFFFF, true);
+    intro.setPadding(0, dp(18), 0, dp(4));
+    hero.addView(intro);
+    TextView introSub = text("نزّل النماذج أول مرة، ثم استخدم المساعد والتعرّف على الصوت دون اتصال بالإنترنت.", 13, 0xFFB8C8DF, false);
+    hero.addView(introSub);
+    page.addView(hero, marginBottom(16));
 
-    status = new TextView(this);
-    status.setTextSize(14);
-    status.setPadding(0, 14, 0, 8);
-    l.addView(status);
+    LinearLayout statusCard = panel();
+    statusCard.addView(text("حالة المساعد", 17, 0xFFFFFFFF, true));
+    status = text("", 14, 0xFFBBD0E9, false);
+    status.setPadding(0, dp(10), 0, 0);
+    statusCard.addView(status);
+    page.addView(statusCard, marginBottom(16));
     refreshStatus();
 
-    button(l, "تنزيل نموذج الذكاء المحلي (398 MB)", () -> downloadModel());
-    button(l, "تنزيل نموذج الصوت العربي دون إنترنت (333 MB)", () -> downloadVoiceModel());
-    button(l, "تجهيز نموذج الصوت بعد التنزيل", () -> prepareVoiceModel());
-    button(l, "فعّل خدمة الوصول للتحكم بالهاتف", () ->
+    LinearLayout downloads = panel();
+    downloads.addView(text("١. تجهيز المساعد", 17, 0xFFFFFFFF, true));
+    downloads.addView(text("نزّل الملفات المطلوبة مرة واحدة. استخدم شبكة Wi-Fi ومساحة تخزين كافية.", 12, 0xFFA9B8D0, false));
+    button(downloads, "تنزيل نموذج الذكاء المحلي · 398 MB", () -> downloadModel());
+    button(downloads, "تنزيل نموذج الصوت العربي · 333 MB", () -> downloadVoiceModel());
+    button(downloads, "تجهيز نموذج الصوت بعد التنزيل", () -> prepareVoiceModel());
+    page.addView(downloads, marginBottom(16));
+
+    LinearLayout controls = panel();
+    controls.addView(text("٢. تشغيل المساعد", 17, 0xFFFFFFFF, true));
+    controls.addView(text("للسماح بالتحكم بالعناصر الظاهرة، فعّل خدمة الوصول. سيطلب المساعد موافقتك قبل كل إجراء.", 12, 0xFFA9B8D0, false));
+    button(controls, "فتح إعدادات خدمة الوصول", () ->
       startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-
     task = new EditText(this);
-    task.setHint("اكتب الأمر أو السؤال بالعربية");
-    task.setMinLines(2);
+    task.setTextColor(0xFFFFFFFF);
+    task.setHintTextColor(0xFF91A5C4);
+    task.setHint("اكتب سؤالك أو الأمر الذي تريده...");
+    task.setTextSize(15);
+    task.setGravity(Gravity.TOP | Gravity.RIGHT);
+    task.setMinLines(3);
+    task.setPadding(dp(14), dp(12), dp(14), dp(12));
+    task.setBackground(gradient(0xFF0A1730, 0xFF0A1730, 14));
     task.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-    l.addView(task, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    controls.addView(task, new LinearLayout.LayoutParams(-1, dp(112)));
+    button(controls, "🎙  الاستماع إلى أمر صوتي", () -> toggleVoice());
+    button(controls, "▶  تنفيذ الأمر", () -> startTask());
+    page.addView(controls, marginBottom(18));
 
-    button(l, "🎙️ ابدأ / أوقف الاستماع المحلي", () -> toggleVoice());
-    button(l, "▶ ابدأ المساعد المحلي", () -> startTask());
-    ScrollView scroll = new ScrollView(this);
-    scroll.addView(l);
+    TextView footer = text("تطوير عبد الرزاق", 13, 0xFF91A8C8, true);
+    footer.setGravity(Gravity.CENTER);
+    footer.setPadding(0, dp(8), 0, dp(10));
+    page.addView(footer);
+    TextView version = text("مساعدي  •  إصدار 2.0", 11, 0xFF607795, false);
+    version.setGravity(Gravity.CENTER);
+    page.addView(version);
+
+    scroll.addView(page);
     setContentView(scroll);
+  }
+
+  int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
+
+  LinearLayout panel() {
+    LinearLayout box = new LinearLayout(this);
+    box.setOrientation(LinearLayout.VERTICAL);
+    box.setPadding(dp(16), dp(16), dp(16), dp(16));
+    box.setBackground(gradient(0xFF101F3B, 0xFF101F3B, 20));
+    return box;
+  }
+
+  GradientDrawable gradient(int a, int b, int radius) {
+    GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{a,b});
+    d.setCornerRadius(dp(radius));
+    d.setStroke(dp(1), 0xFF20385D);
+    return d;
+  }
+
+  TextView text(String value, int size, int color, boolean bold) {
+    TextView t = new TextView(this);
+    t.setText(value);
+    t.setTextSize(size);
+    t.setTextColor(color);
+    t.setGravity(Gravity.RIGHT);
+    t.setTextDirection(View.TEXT_DIRECTION_RTL);
+    if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+    return t;
+  }
+
+  LinearLayout.LayoutParams marginBottom(int bottom) {
+    return new LinearLayout.LayoutParams(-1, -2) {{ bottomMargin = dp(bottom); }};
   }
 
   @Override protected void onResume() {
@@ -212,11 +291,19 @@ public class MainActivity extends Activity {
       }).show();
   }
 
-  void button(LinearLayout l, String text, Runnable r) {
+  void button(LinearLayout l, String label, Runnable r) {
     Button x = new Button(this);
-    x.setText(text);
+    x.setText(label);
+    x.setTextSize(14);
+    x.setTextColor(0xFFFFFFFF);
+    x.setAllCaps(false);
+    x.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+    x.setPadding(dp(12), dp(9), dp(12), dp(9));
+    x.setBackground(gradient(0xFF176B9B, 0xFF174A78, 14));
     x.setOnClickListener(v -> r.run());
-    l.addView(x);
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+    p.topMargin = dp(10);
+    l.addView(x, p);
   }
 
   void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
