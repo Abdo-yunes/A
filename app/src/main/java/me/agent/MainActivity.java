@@ -102,7 +102,8 @@ public class MainActivity extends Activity {
     task.setBackground(gradient(0xFF0A1730, 0xFF0A1730, 14));
     task.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
     controls.addView(task, new LinearLayout.LayoutParams(-1, dp(112)));
-    button(controls, "📷  تصوير أو اختيار صورة مسألة", () -> pickQuestionImage());
+    button(controls, "👁  افتح العين الذكية — الكاميرا", () -> openCamera());
+    button(controls, "📷  اختيار صورة مسألة", () -> pickQuestionImage());
     button(controls, "🎙  الاستماع إلى أمر صوتي", () -> toggleVoice());
     button(controls, "▶  تنفيذ الأمر", () -> startTask());
     page.addView(controls, marginBottom(18));
@@ -280,6 +281,13 @@ public class MainActivity extends Activity {
   }
 
 
+
+  static final int CAMERA_ANALYSIS = 43;
+  void openCamera() {
+    Intent i = new Intent(this, CameraActivity.class);
+    startActivityForResult(i, CAMERA_ANALYSIS);
+  }
+
   void pickQuestionImage() {
     try {
       Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
@@ -291,6 +299,15 @@ public class MainActivity extends Activity {
 
   @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
     super.onActivityResult(requestCode, resultCode, data);
+    if (requestCode == CAMERA_ANALYSIS && resultCode == RESULT_OK && data != null) {
+      String recognized = data.getStringExtra("recognized_text");
+      if (recognized != null && !recognized.trim().isEmpty()) {
+        task.setText("حلّل ما التقطته الكاميرا، واشرح ما يظهر بوضوح. إذا كانت الصورة مسألة فحلّها خطوة بخطوة. لا تخمّن إذا كان النص غير واضح:\\n" + recognized);
+        task.setSelection(task.getText().length());
+        toast("وصل النص المستخرج من الكاميرا. راجعه قبل المتابعة.");
+      }
+      return;
+    }
     if (requestCode != PICK_QUESTION_IMAGE || resultCode != RESULT_OK || data == null || data.getData() == null) return;
     try {
       InputImage image = InputImage.fromFilePath(this, data.getData());
