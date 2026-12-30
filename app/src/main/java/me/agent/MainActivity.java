@@ -18,12 +18,16 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.widget.*;
 import java.io.File;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 public class MainActivity extends Activity {
   EditText task;
   TextView status;
   boolean listening = false;
   static final int MIC_PERMISSION = 41;
+  static final int PICK_QUESTION_IMAGE = 42;
   static final String MODEL_FILE = "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf";
   static final String MODEL_URL = "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/d71b21e09fe053c278d73092a855b8a99684693a/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf";
   static final String VOICE_ZIP = "vosk-model-ar-mgb2-0.4.zip";
@@ -98,6 +102,7 @@ public class MainActivity extends Activity {
     task.setBackground(gradient(0xFF0A1730, 0xFF0A1730, 14));
     task.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
     controls.addView(task, new LinearLayout.LayoutParams(-1, dp(112)));
+    button(controls, "📷  تصوير أو اختيار صورة مسألة", () -> pickQuestionImage());
     button(controls, "🎙  الاستماع إلى أمر صوتي", () -> toggleVoice());
     button(controls, "▶  تنفيذ الأمر", () -> startTask());
     page.addView(controls, marginBottom(18));
@@ -272,6 +277,43 @@ public class MainActivity extends Activity {
       if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) startVoiceNow();
       else toast("يلزم إذن الميكروفون للتعرف على الكلام محلياً");
     }
+  }
+
+
+  void pickQuestionImage() {
+    try {
+      Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+      pick.setType("image/*");
+      pick.addCategory(Intent.CATEGORY_OPENABLE);
+      startActivityForResult(Intent.createChooser(pick, "اختر صورة المسألة"), PICK_QUESTION_IMAGE);
+    } catch (Exception e) { toast("تعذر فتح الصور"); }
+  }
+
+  @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    super.onActivityResult(requestCode, resultCode, data);
+    if (requestCode != PICK_QUESTION_IMAGE || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+    try {
+      InputImage image = InputImage.fromFilePath(this, data.getData());
+      com.google.mlkit.vision.text.TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+      toast("جارٍ قراءة المسألة من الصورة...");
+      recognizer.process(image)
+        .addOnSuccessListener(result -> {
+          recognizer.close();
+          String extracted = result.getText().trim();
+          if (extracted.isEmpty()) {
+            toast("لم أستطع قراءة النص. جرّب صورة أوضح وإضاءة أفضل.");
+            return;
+          }
+          String prompt = "حل المسألة التالية خطوة بخطوة، واكتب القانون والتعويض والنتيجة النهائية، وإذا كان النص غير واضح فاسألني ولا تخمّن:\\n" + extracted;
+          task.setText(prompt);
+          task.setSelection(task.getText().length());
+          toast("قرأت النص. راجعه وصحح أي خطأ قبل الضغط على تنفيذ الأمر.");
+        })
+        .addOnFailureListener(error -> {
+          recognizer.close();
+          toast("تعذرت قراءة الصورة. جرّب صورة أوضح.");
+        });
+    } catch (Exception e) { toast("تعذر فتح الصورة أو قراءتها"); }
   }
 
   void startTask() {
