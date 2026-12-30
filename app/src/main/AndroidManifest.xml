@@ -11,6 +11,7 @@
   </queries>
   <application android:label="مساعدي" android:icon="@drawable/ic_launcher" android:roundIcon="@drawable/ic_launcher" android:theme="@style/AppTheme" android:allowBackup="false">
     <activity android:name=".CameraActivity" android:exported="false" android:screenOrientation="portrait"/>
+    <activity android:name=".SkillsActivity" android:exported="false"/>
     <activity android:name=".MainActivity" android:exported="true">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
