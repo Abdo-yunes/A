@@ -106,6 +106,7 @@ public class MainActivity extends Activity {
     button(controls, "📷  اختيار صورة مسألة", () -> pickQuestionImage());
     button(controls, "🎙  الاستماع إلى أمر صوتي", () -> toggleVoice());
     button(controls, "▶  تنفيذ الأمر", () -> startTask());
+    button(controls, "🧩  مركز المهارات — إضافة وإدارة", () -> startActivity(new Intent(this, SkillsActivity.class)));
     page.addView(controls, marginBottom(18));
 
     TextView footer = text("تطوير عبد الرزاق", 13, 0xFF91A8C8, true);
@@ -118,6 +119,11 @@ public class MainActivity extends Activity {
 
     scroll.addView(page);
     setContentView(scroll);
+    String skillPrompt = getIntent().getStringExtra("skill_prompt");
+    if (skillPrompt != null && !skillPrompt.trim().isEmpty()) {
+      task.setText(skillPrompt);
+      task.setSelection(task.getText().length());
+    }
   }
 
   int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
