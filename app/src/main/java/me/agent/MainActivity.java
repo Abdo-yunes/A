@@ -267,6 +267,11 @@ public class MainActivity extends Activity {
   }
 
   void startVoiceNow() {
+    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+      listening = false;
+      requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC_PERMISSION);
+      return;
+    }
     if (!VoiceEngine.isLoaded()) {
       listening = false;
       toast("نموذج الصوت العربي غير جاهز. نزّله وجهّزه أولاً.");
