@@ -111,20 +111,20 @@ public class Agent extends AccessibilityService {
       toast("تم فتح الشاشة الرئيسية");
       return true;
     }
-    String[] searchPrefixes = {"ابحث عن كود ", "ابحث عن ", "دور على ", "جيب كود ", "ابحثلي عن "};
+    String[] searchPrefixes = {"ابحث عن كود ", "جيب كود ", "ابحثلي عن ", "ابحث عن ", "دور على "};
     for (String prefix : searchPrefixes) {
       if (command.startsWith(prefix)) {
-        String query = raw.trim().substring(Math.min(raw.trim().length(), prefix.length())).trim();
+        String query = command.substring(prefix.length()).trim();
         if (query.isEmpty()) return false;
         try {
-          Intent search = new Intent(Intent.ACTION_VIEW,
-            android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(query)));
+          Intent search = new Intent(this, CodeSearchActivity.class);
+          search.putExtra("query", query);
           search.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
           startActivity(search);
-          toast("فتحت البحث على الإنترنت عن: " + query);
+          toast("جارٍ البحث عن أكواد ومكتبات: " + query);
           return true;
         } catch (Exception e) {
-          toast("تعذر فتح البحث على الإنترنت");
+          toast("تعذر فتح البحث عن الأكواد");
           return true;
         }
       }
