@@ -15,6 +15,7 @@ import android.speech.tts.TextToSpeech;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.View;
+import android.view.MotionEvent;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -32,12 +33,13 @@ public class Agent extends AccessibilityService {
   static final String MODEL_FILE = "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf";
   final Handler ui = new Handler(Looper.getMainLooper());
   volatile int runId;
-  View stopButton, confirmBox;
+  View stopButton, confirmBox, assistantBubble;
   String goal, history;
   TextToSpeech tts;
 
   @Override protected void onServiceConnected() {
     instance = this;
+    showAssistantBubble();
     tts = new TextToSpeech(this, s -> {
       if (s == TextToSpeech.SUCCESS) tts.setLanguage(new Locale("ar"));
     });
@@ -46,6 +48,8 @@ public class Agent extends AccessibilityService {
   @Override public void onInterrupt() {}
   @Override public void onDestroy() {
     stop("توقف");
+    removeOverlay(assistantBubble);
+    assistantBubble = null;
     if (tts != null) tts.shutdown();
     instance = null;
     super.onDestroy();
@@ -122,6 +126,63 @@ public class Agent extends AccessibilityService {
       return true;
     }
     return false;
+  }
+
+  void showAssistantBubble() {
+    if (assistantBubble != null) return;
+    TextView bubble = new TextView(this);
+    bubble.setText("م");
+    bubble.setTextColor(Color.WHITE);
+    bubble.setTextSize(21);
+    bubble.setGravity(Gravity.CENTER);
+    bubble.setElevation(12f);
+    android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+    bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+    bg.setColor(Color.rgb(22, 112, 168));
+    bg.setStroke(3, Color.WHITE);
+    bubble.setBackground(bg);
+    WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+      dp(58), dp(58), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+      PixelFormat.TRANSLUCENT);
+    p.gravity = Gravity.TOP | Gravity.END;
+    p.x = dp(12); p.y = dp(220);
+    final float[] down = new float[2];
+    final int[] origin = new int[2];
+    final boolean[] dragged = new boolean[1];
+    bubble.setOnTouchListener((v, event) -> {
+      switch (event.getAction()) {
+        case MotionEvent.ACTION_DOWN:
+          down[0] = event.getRawX(); down[1] = event.getRawY();
+          origin[0] = p.x; origin[1] = p.y; dragged[0] = false;
+          return true;
+        case MotionEvent.ACTION_MOVE:
+          float dx = event.getRawX() - down[0], dy = event.getRawY() - down[1];
+          if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) dragged[0] = true;
+          if (dragged[0]) {
+            p.x = Math.max(0, origin[0] - (int)dx);
+            p.y = Math.max(0, origin[1] + (int)dy);
+            try { getSystemService(WindowManager.class).updateViewLayout(bubble, p); } catch (Exception ignored) {}
+          }
+          return true;
+        case MotionEvent.ACTION_UP:
+          if (!dragged[0]) {
+            Intent open = new Intent(this, MainActivity.class);
+            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            open.putExtra("start_voice_from_bubble", true);
+            startActivity(open);
+          }
+          return true;
+      }
+      return true;
+    });
+    assistantBubble = bubble;
+    try { getSystemService(WindowManager.class).addView(bubble, p); }
+    catch (Exception e) { assistantBubble = null; }
+  }
+
+  int dp(float value) {
+    return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
   }
 
   void overlay(View v, int gravity) {
