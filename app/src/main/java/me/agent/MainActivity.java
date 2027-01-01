@@ -17,6 +17,10 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.widget.*;
+import android.speech.SpeechRecognizer;
+import android.speech.RecognizerIntent;
+import android.speech.RecognitionListener;
+import android.os.Bundle;
 import java.io.File;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.TextRecognition;
@@ -26,6 +30,8 @@ public class MainActivity extends Activity {
   EditText task;
   TextView status;
   boolean listening = false;
+  boolean pendingSystemVoice = false;
+  SpeechRecognizer systemRecognizer;
   static final int MIC_PERMISSION = 41;
   static final int PICK_QUESTION_IMAGE = 42;
   static final String MODEL_FILE = "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf";
@@ -107,7 +113,8 @@ public class MainActivity extends Activity {
     controls.addView(task, new LinearLayout.LayoutParams(-1, dp(112)));
     button(controls, "👁  افتح العين الذكية — الكاميرا", () -> openCamera());
     button(controls, "📷  اختيار صورة مسألة", () -> pickQuestionImage());
-    button(controls, "🎙  الاستماع إلى أمر صوتي", () -> toggleVoice());
+    button(controls, "🎙  تحدث بسرعة — التعرف الصوتي في Android", () -> startSystemVoice());
+    button(controls, "🎙  التعرف الصوتي دون إنترنت (Vosk)", () -> toggleVoice());
     button(controls, "▶  تنفيذ الأمر", () -> startTask());
     button(controls, "🧩  مركز المهارات — إضافة وإدارة", () -> startActivity(new Intent(this, SkillsActivity.class)));
     button(controls, "🔎  البحث عن أكواد ومكتبات خارجية", () -> startActivity(new Intent(this, CodeSearchActivity.class)));
@@ -129,7 +136,7 @@ public class MainActivity extends Activity {
       task.setSelection(task.getText().length());
     }
     if (getIntent().getBooleanExtra("start_voice_from_bubble", false)) {
-      task.postDelayed(() -> startVoiceNow(), 450);
+      task.postDelayed(() -> startSystemVoice(), 450);
     }
   }
 
@@ -271,6 +278,72 @@ public class MainActivity extends Activity {
     startVoiceNow();
   }
 
+  void startSystemVoice() {
+    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+      pendingSystemVoice = true;
+      requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC_PERMISSION);
+      return;
+    }
+    if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+      toast("خدمة التعرف الصوتي غير متاحة؛ جرّب التعرف دون إنترنت إذا كان مجهزاً.");
+      if (VoiceEngine.isLoaded()) startVoiceNow();
+      return;
+    }
+    try {
+      if (systemRecognizer != null) {
+        try { systemRecognizer.cancel(); systemRecognizer.destroy(); } catch (Exception ignored) {}
+      }
+      systemRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+      systemRecognizer.setRecognitionListener(new RecognitionListener() {
+        @Override public void onReadyForSpeech(Bundle params) { toast("أنا أستمع... قل أمرك الآن"); }
+        @Override public void onBeginningOfSpeech() {}
+        @Override public void onRmsChanged(float rmsdB) {}
+        @Override public void onBufferReceived(byte[] buffer) {}
+        @Override public void onEndOfSpeech() { listening = false; }
+        @Override public void onError(int error) {
+          listening = false;
+          if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+            toast("لم ألتقط أمراً واضحاً. اضغط الزر وحاول مجدداً.");
+          else toast("تعذر التعرف الصوتي (" + error + "). تحقق من خدمة الصوت والإنترنت.");
+        }
+        @Override public void onResults(Bundle results) {
+          listening = false;
+          java.util.ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+          if (matches != null && !matches.isEmpty() && !matches.get(0).trim().isEmpty()) {
+            String spoken = matches.get(0).trim();
+            task.setText(spoken);
+            task.setSelection(task.getText().length());
+            toast("فهمت: " + spoken);
+            task.postDelayed(() -> startTask(), 250);
+          } else toast("لم أتعرف على الكلام. حاول مرة أخرى.");
+        }
+        @Override public void onPartialResults(Bundle partialResults) {}
+        @Override public void onEvent(int eventType, Bundle params) {}
+      });
+      Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+      intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+      intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar");
+      intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar");
+      intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+      intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+      intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false);
+      listening = true;
+      systemRecognizer.startListening(intent);
+    } catch (Exception e) {
+      listening = false;
+      toast("تعذر بدء التعرف الصوتي: " + e.getMessage());
+    }
+  }
+
+  void stopSystemVoice() {
+    listening = false;
+    if (systemRecognizer != null) {
+      try { systemRecognizer.cancel(); } catch (Exception ignored) {}
+      try { systemRecognizer.destroy(); } catch (Exception ignored) {}
+      systemRecognizer = null;
+    }
+  }
+
   void startVoiceNow() {
     if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
       listening = false;
@@ -307,15 +380,17 @@ public class MainActivity extends Activity {
     super.onNewIntent(intent);
     setIntent(intent);
     if (intent != null && intent.getBooleanExtra("start_voice_from_bubble", false)) {
-      task.postDelayed(() -> startVoiceNow(), 250);
+      task.postDelayed(() -> startSystemVoice(), 250);
     }
   }
 
   @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
     super.onRequestPermissionsResult(requestCode, permissions, results);
     if (requestCode == MIC_PERMISSION) {
-      if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) startVoiceNow();
-      else toast("يلزم إذن الميكروفون للتعرف على الكلام محلياً");
+      if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+        if (pendingSystemVoice) { pendingSystemVoice = false; startSystemVoice(); }
+        else startVoiceNow();
+      } else toast("يلزم إذن الميكروفون للتعرف على الكلام");
     }
   }
 
@@ -377,6 +452,7 @@ public class MainActivity extends Activity {
     String g = task.getText().toString().trim();
     if (g.isEmpty()) { toast("اكتب الأمر أو احكه أولاً"); return; }
     VoiceEngine.stop();
+    stopSystemVoice();
     listening = false;
     // The user's tap on Execute authorizes simple local shortcuts.
     // Complex screen actions still require the Agent's per-action confirmation.
@@ -403,6 +479,7 @@ public class MainActivity extends Activity {
 
   @Override protected void onDestroy() {
     VoiceEngine.stop();
+    stopSystemVoice();
     super.onDestroy();
   }
 }
