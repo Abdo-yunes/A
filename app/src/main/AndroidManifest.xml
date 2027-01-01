@@ -10,6 +10,7 @@
     <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
   </queries>
   <application android:label="مساعدي" android:icon="@drawable/ic_launcher" android:roundIcon="@drawable/ic_launcher" android:theme="@style/AppTheme" android:allowBackup="false">
+    <activity android:name=".AiSettingsActivity" android:exported="false"/>
     <activity android:name=".CameraActivity" android:exported="false" android:screenOrientation="portrait"/>
     <activity android:name=".SkillsActivity" android:exported="false"/>
     <activity android:name=".CodeSearchActivity" android:exported="false"/>
