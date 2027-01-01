@@ -25,6 +25,7 @@ import android.widget.Toast;
 import org.json.JSONObject;
 import java.io.File;
 import java.util.Locale;
+import java.text.Normalizer;
 
 public class Agent extends AccessibilityService {
   static Agent instance;
@@ -56,12 +57,14 @@ public class Agent extends AccessibilityService {
       toast("اكتب المهمة أولاً");
       return;
     }
+    goal = g.trim();
+    // Fast path: common, low-risk commands do not need to load the 0.5B model.
+    if (runFastCommand(goal)) return;
     File model = new File(getExternalFilesDir("models"), MODEL_FILE);
     if (!model.isFile() || model.length() < 350_000_000L) {
-      toast("ملف النموذج المحلي غير موجود أو غير مكتمل. نزّله من واجهة مساعدي أولاً.");
+      toast("هذا الأمر يحتاج نموذج الذكاء المحلي. نزّله مرة واحدة من واجهة مساعدي.");
       return;
     }
-    goal = g.trim();
     history = "";
     Button b = new Button(this);
     b.setText("⏹ إيقاف");
@@ -81,6 +84,43 @@ public class Agent extends AccessibilityService {
         }
       });
     }
+  }
+
+  String normalizeArabic(String value) {
+    String s = Normalizer.normalize(value == null ? "" : value, Normalizer.Form.NFD)
+      .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).trim();
+    return s.replace('أ','ا').replace('إ','ا').replace('آ','ا')
+      .replace('ى','ي').replace('ة','ه').replaceAll("\\s+", " ");
+  }
+
+  boolean runFastCommand(String raw) {
+    String command = normalizeArabic(raw);
+    if (command.equals("ارجع") || command.equals("رجوع") ||
+        command.equals("للخلف") || command.equals("عوده للخلف")) {
+      performGlobalAction(GLOBAL_ACTION_BACK);
+      toast("تم الرجوع");
+      return true;
+    }
+    if (command.equals("الرئيسيه") || command.equals("الشاشه الرئيسيه") ||
+        command.equals("افتح الشاشه الرئيسيه") || command.equals("اذهب للرئيسيه")) {
+      performGlobalAction(GLOBAL_ACTION_HOME);
+      toast("تم فتح الشاشة الرئيسية");
+      return true;
+    }
+    String appName = null;
+    String[] prefixes = {"افتح ", "شغل ", "شغّل ", "قم بفتح ", "روح على ", "انتقل الى "};
+    for (String prefix : prefixes) {
+      if (command.startsWith(prefix)) {
+        appName = command.substring(prefix.length()).trim();
+        break;
+      }
+    }
+    if (appName == null || appName.isEmpty() || appName.length() > 48) return false;
+    if (open(appName)) {
+      toast("تم فتح " + appName);
+      return true;
+    }
+    return false;
   }
 
   void overlay(View v, int gravity) {
@@ -261,7 +301,7 @@ public class Agent extends AccessibilityService {
       }
     }
     history += action + " (" + a.optString("why") + "); ";
-    ui.postDelayed(() -> step(id, n + 1), action.equals("wait") ? 2500 : 1600);
+    ui.postDelayed(() -> step(id, n + 1), action.equals("wait") ? 1800 : 650);
   }
 
   boolean open(String name) {
