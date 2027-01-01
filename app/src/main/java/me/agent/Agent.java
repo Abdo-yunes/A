@@ -108,7 +108,7 @@ public class Agent extends AccessibilityService {
       return true;
     }
     String appName = null;
-    String[] prefixes = {"افتح ", "شغل ", "شغّل ", "قم بفتح ", "روح على ", "انتقل الى "};
+    String[] prefixes = {"افتح ", "افتحلي ", "افتح لي ", "افتح تطبيق ", "افتح برنامج ", "بدي افتح ", "شغل ", "شغلي ", "شغللي ", "قم بفتح ", "روح على ", "روح لتطبيق ", "انتقل الى "};
     for (String prefix : prefixes) {
       if (command.startsWith(prefix)) {
         appName = command.substring(prefix.length()).trim();
@@ -305,11 +305,20 @@ public class Agent extends AccessibilityService {
   }
 
   boolean open(String name) {
-    if (name.trim().isEmpty()) return false;
+    String query = normalizeArabic(name);
+    if (query.isEmpty()) return false;
+    // Common spoken aliases; matching remains local and uses the launchable apps list.
+    if (query.equals("واتساب") || query.equals("واتس") || query.equals("الواتساب")) query = "whatsapp";
+    else if (query.equals("كروم") || query.equals("جوجل كروم")) query = "chrome";
+    else if (query.equals("يوتيوب")) query = "youtube";
+    else if (query.equals("تيليجرام") || query.equals("تلغرام")) query = "telegram";
+    else if (query.equals("الكاميرا")) query = "camera";
+    else if (query.equals("الاعدادات") || query.equals("ضبط")) query = "settings";
     Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
     for (ResolveInfo r : getPackageManager().queryIntentActivities(main, 0)) {
-      if (!r.loadLabel(getPackageManager()).toString().toLowerCase(Locale.ROOT)
-          .contains(name.trim().toLowerCase(Locale.ROOT))) continue;
+      String label = normalizeArabic(r.loadLabel(getPackageManager()).toString());
+      String packageName = r.activityInfo.packageName.toLowerCase(Locale.ROOT);
+      if (!label.contains(query) && !packageName.contains(query)) continue;
       Intent i = getPackageManager().getLaunchIntentForPackage(r.activityInfo.packageName);
       if (i == null) continue;
       startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
