@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
+    AiConfig.init(this);
     getWindow().setStatusBarColor(Color.rgb(7,19,41));
     getWindow().setNavigationBarColor(Color.rgb(7,19,41));
 
@@ -58,7 +59,7 @@ public class MainActivity extends Activity {
     brandText.setOrientation(LinearLayout.VERTICAL);
     brandText.setPadding(dp(14), 0, 0, 0);
     TextView name = text("مساعدي", 28, 0xFFFFFFFF, true);
-    TextView tag = text("مساعدك الذكي • يعمل محلياً", 13, 0xFFBBD5F5, false);
+    TextView tag = text("مساعد صوتي ذكي • محلي وسحابي", 13, 0xFFBBD5F5, false);
     brandText.addView(name);
     brandText.addView(tag);
     brand.addView(brandText, new LinearLayout.LayoutParams(0, -2, 1));
@@ -66,7 +67,7 @@ public class MainActivity extends Activity {
     TextView intro = text("تحكّم أسهل. خصوصية أعلى.\nأوامرك تبقى على هاتفك.", 18, 0xFFFFFFFF, true);
     intro.setPadding(0, dp(18), 0, dp(4));
     hero.addView(intro);
-    TextView introSub = text("نزّل النماذج أول مرة، ثم استخدم المساعد والتعرّف على الصوت دون اتصال بالإنترنت.", 13, 0xFFB8C8DF, false);
+    TextView introSub = text("اربط Gemini أو OpenRouter للذكاء السحابي، أو استخدم النموذج المحلي عند عدم توفر الإنترنت.", 13, 0xFFB8C8DF, false);
     hero.addView(introSub);
     page.addView(hero, marginBottom(16));
 
@@ -89,6 +90,8 @@ public class MainActivity extends Activity {
     LinearLayout controls = panel();
     controls.addView(text("٢. تشغيل المساعد", 17, 0xFFFFFFFF, true));
     controls.addView(text("للسماح بالتحكم بالعناصر الظاهرة، فعّل خدمة الوصول. سيطلب المساعد موافقتك قبل كل إجراء.", 12, 0xFFA9B8D0, false));
+    button(controls, "⚙  إعدادات الذكاء السحابي — Gemini / OpenRouter", () ->
+      startActivity(new Intent(this, AiSettingsActivity.class)));
     button(controls, "فتح إعدادات خدمة الوصول", () ->
       startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
     task = new EditText(this);
@@ -172,7 +175,8 @@ public class MainActivity extends Activity {
     File f = new File(getExternalFilesDir("models"), MODEL_FILE);
     File v = new File(getExternalFilesDir("models"), VOICE_ZIP);
     File readyVoice = new File(getFilesDir(), "vosk-ar/am/final.mdl");
-    status.setText("الذكاء المحلي: " + (f.isFile() && f.length() > 350_000_000L ? "تم التنزيل" : "غير موجود")
+    status.setText("الذكاء السحابي: " + (CloudEngine.isConfigured() ? "مربوط" : "غير مربوط")
+      + "\nالذكاء المحلي: " + (f.isFile() && f.length() > 350_000_000L ? "تم التنزيل" : "غير موجود")
       + "\nالصوت العربي المحلي: " + (readyVoice.isFile() ? "جاهز أو يحتاج تحميله للذاكرة" : (v.isFile() && v.length() > 250_000_000L ? "تم تنزيله — اضغط تجهيز" : "غير موجود")));
   }
 
