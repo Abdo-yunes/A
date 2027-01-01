@@ -111,6 +111,24 @@ public class Agent extends AccessibilityService {
       toast("تم فتح الشاشة الرئيسية");
       return true;
     }
+    String[] searchPrefixes = {"ابحث عن كود ", "ابحث عن ", "دور على ", "جيب كود ", "ابحثلي عن "};
+    for (String prefix : searchPrefixes) {
+      if (command.startsWith(prefix)) {
+        String query = raw.trim().substring(Math.min(raw.trim().length(), prefix.length())).trim();
+        if (query.isEmpty()) return false;
+        try {
+          Intent search = new Intent(Intent.ACTION_VIEW,
+            android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(query)));
+          search.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+          startActivity(search);
+          toast("فتحت البحث على الإنترنت عن: " + query);
+          return true;
+        } catch (Exception e) {
+          toast("تعذر فتح البحث على الإنترنت");
+          return true;
+        }
+      }
+    }
     String appName = null;
     String[] prefixes = {"افتح ", "افتحلي ", "افتح لي ", "افتح تطبيق ", "افتح برنامج ", "بدي افتح ", "شغل ", "شغلي ", "شغللي ", "قم بفتح ", "روح على ", "روح لتطبيق ", "انتقل الى "};
     for (String prefix : prefixes) {
