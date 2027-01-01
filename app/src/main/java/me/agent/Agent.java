@@ -307,6 +307,20 @@ public class Agent extends AccessibilityService {
     }
   }
 
+  void handleModelResponse(int id, int n, String text, String error, int w, int h, String source) {
+    if (id != runId) return;
+    if (error != null) { stop("خطأ في الذكاء " + source + ": " + error); return; }
+    try {
+      String raw = text == null ? "" : text.trim();
+      int first = raw.indexOf('{'), last = raw.lastIndexOf('}');
+      if (first < 0 || last <= first) throw new Exception("لم يرجع النموذج أمراً بصيغة JSON");
+      JSONObject action = new JSONObject(raw.substring(first, last + 1));
+      handle(id, n, action, w, h);
+    } catch (Exception e) {
+      stop("لم أفهم رد النموذج. أوقفت التنفيذ للحفاظ على أمانك.");
+    }
+  }
+
   void handle(int id, int n, JSONObject a, int w, int h) {
     if (id != runId) return;
     String action = a.optString("action");
