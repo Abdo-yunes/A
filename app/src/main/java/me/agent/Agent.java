@@ -115,6 +115,7 @@ public class Agent extends AccessibilityService {
         break;
       }
     }
+    if (appName != null) appName = appName.replaceFirst("^(تطبيق|برنامج)\\s+", "").trim();
     if (appName == null || appName.isEmpty() || appName.length() > 48) return false;
     if (open(appName)) {
       toast("تم فتح " + appName);
@@ -312,7 +313,7 @@ public class Agent extends AccessibilityService {
     else if (query.equals("كروم") || query.equals("جوجل كروم")) query = "chrome";
     else if (query.equals("يوتيوب")) query = "youtube";
     else if (query.equals("تيليجرام") || query.equals("تلغرام")) query = "telegram";
-    else if (query.equals("الكاميرا")) query = "camera";
+    else if (query.equals("الكاميره") || query.equals("كاميرا")) query = "camera";
     else if (query.equals("الاعدادات") || query.equals("ضبط")) query = "settings";
     Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
     for (ResolveInfo r : getPackageManager().queryIntentActivities(main, 0)) {
