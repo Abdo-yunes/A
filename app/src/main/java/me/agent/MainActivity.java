@@ -124,6 +124,9 @@ public class MainActivity extends Activity {
       task.setText(skillPrompt);
       task.setSelection(task.getText().length());
     }
+    if (getIntent().getBooleanExtra("start_voice_from_bubble", false)) {
+      task.postDelayed(() -> startVoiceNow(), 450);
+    }
   }
 
   int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
@@ -264,18 +267,38 @@ public class MainActivity extends Activity {
   }
 
   void startVoiceNow() {
+    if (!VoiceEngine.isLoaded()) {
+      listening = false;
+      toast("نموذج الصوت العربي غير جاهز. نزّله وجهّزه أولاً.");
+      return;
+    }
     listening = true;
-    toast("أنا أستمع الآن — اضغط الزر نفسه للإيقاف");
+    toast("أنا أستمع الآن. قل أمرك بوضوح.");
     VoiceEngine.start(new VoiceEngine.Callback() {
       @Override public void done(String text, String error) {
-        if (error != null) { listening = false; toast("خطأ بالصوت: " + error); return; }
-        if (text != null && !text.trim().isEmpty()) {
-          String old = task.getText().toString().trim();
-          task.setText(old.isEmpty() ? text : old + " " + text);
+        if (error != null) {
+          listening = false;
+          toast("خطأ بالصوت: " + error);
+          return;
+        }
+        if (text != null && !text.trim().isEmpty() && listening) {
+          listening = false;
+          VoiceEngine.stop();
+          task.setText(text.trim());
           task.setSelection(task.getText().length());
+          toast("فهمت أمرك: " + text.trim());
+          task.postDelayed(() -> startTask(), 250);
         }
       }
     });
+  }
+
+  @Override protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    setIntent(intent);
+    if (intent != null && intent.getBooleanExtra("start_voice_from_bubble", false)) {
+      task.postDelayed(() -> startVoiceNow(), 250);
+    }
   }
 
   @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
