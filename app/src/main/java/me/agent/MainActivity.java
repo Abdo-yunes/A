@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
 
     LinearLayout downloads = panel();
     downloads.addView(text("١. تجهيز المساعد", 17, 0xFFFFFFFF, true));
-    downloads.addView(text("نزّل الملفات المطلوبة مرة واحدة. استخدم شبكة Wi-Fi ومساحة تخزين كافية.", 12, 0xFFA9B8D0, false));
+    downloads.addView(text("الأوامر السريعة مثل فتح التطبيقات والرجوع تعمل دون نموذج الذكاء. نزّل النموذج للمهام المعقدة فقط.", 12, 0xFFA9B8D0, false));
     button(downloads, "تنزيل نموذج الذكاء المحلي · 398 MB", () -> downloadModel());
     button(downloads, "تنزيل نموذج الصوت العربي · 333 MB", () -> downloadVoiceModel());
     button(downloads, "تجهيز نموذج الصوت بعد التنزيل", () -> prepareVoiceModel());
@@ -340,21 +340,15 @@ public class MainActivity extends Activity {
   }
 
   void startTask() {
-    File model = new File(getExternalFilesDir("models"), MODEL_FILE);
-    if (!model.isFile() || model.length() < 350_000_000L) { toast("نزّل نموذج الذكاء المحلي أولاً"); return; }
     if (Agent.instance == null) { toast("فعّل خدمة الوصول أولاً ثم ارجع للتطبيق"); return; }
     String g = task.getText().toString().trim();
     if (g.isEmpty()) { toast("اكتب الأمر أو احكه أولاً"); return; }
-    new AlertDialog.Builder(this)
-      .setTitle("تأكيد تشغيل المساعد")
-      .setMessage("سيحلل المساعد نصوص عناصر الشاشة محلياً. لن يرسل محتوى الشاشة إلى الإنترنت. سيطلب موافقتك قبل كل إجراء. النموذج صغير وقد يخطئ؛ لا تستخدمه مع الحسابات أو البيانات الحساسة. هل تريد المتابعة؟")
-      .setNegativeButton("إلغاء", null)
-      .setPositiveButton("متابعة", (d, w) -> {
-        VoiceEngine.stop();
-        listening = false;
-        Agent.instance.run(g);
-        moveTaskToBack(true);
-      }).show();
+    VoiceEngine.stop();
+    listening = false;
+    // The user's tap on Execute authorizes simple local shortcuts.
+    // Complex screen actions still require the Agent's per-action confirmation.
+    Agent.instance.run(g);
+    moveTaskToBack(true);
   }
 
   void button(LinearLayout l, String label, Runnable r) {
