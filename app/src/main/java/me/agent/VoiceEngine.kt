@@ -94,7 +94,8 @@ object VoiceEngine {
                 val speech = SpeechService(recognizer, 16000.0f)
                 service = speech
                 speech.startListening(object : RecognitionListener {
-                    override fun onResult(hypothesis: String?) = deliver(hypothesis, callback)
+                    // Ignore interim hypotheses; only append finalized utterances to avoid duplicates.
+                    override fun onResult(hypothesis: String?) {}
                     override fun onFinalResult(hypothesis: String?) = deliver(hypothesis, callback)
                     override fun onPartialResult(hypothesis: String?) {}
                     override fun onError(exception: Exception?) {
