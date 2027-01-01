@@ -176,11 +176,11 @@ public class Agent extends AccessibilityService {
         (label != null || description != null || node.isClickable() || node.isEditable())) {
       Rect r = new Rect();
       node.getBoundsInScreen(r);
-      out.append(node.getClassName()).append(" label=\\\"")
-        .append(label == null ? "" : label.toString().replace("\\n", " "))
-        .append("\\\" desc=\\\"")
-        .append(description == null ? "" : description.toString().replace("\\n", " "))
-        .append("\\\" x=").append(r.centerX() * 1000 / Math.max(1, w))
+      out.append(node.getClassName()).append(" label=\"")
+        .append(label == null ? "" : label.toString().replace("\n", " "))
+        .append("\" desc=\"")
+        .append(description == null ? "" : description.toString().replace("\n", " "))
+        .append("\" x=").append(r.centerX() * 1000 / Math.max(1, w))
         .append(" y=").append(r.centerY() * 1000 / Math.max(1, h));
       if (node.isClickable()) out.append(" clickable");
       if (node.isEditable()) out.append(" editable");
@@ -190,7 +190,7 @@ public class Agent extends AccessibilityService {
       if (node.isScrollable()) out.append(" scrollable");
       String viewId = node.getViewIdResourceName();
       if (viewId != null && !viewId.isEmpty()) out.append(" id=").append(viewId);
-      out.append("\\n");
+      out.append("\n");
     }
     for (int i = 0; i < node.getChildCount(); i++)
       describe(node.getChild(i), out, w, h, depth + 1);
