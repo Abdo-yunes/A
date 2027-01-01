@@ -98,20 +98,38 @@ public class Agent extends AccessibilityService {
   }
 
   boolean runFastCommand(String raw) {
-    String command = normalizeArabic(raw);
-    if (command.equals("ارجع") || command.equals("رجوع") ||
-        command.equals("للخلف") || command.equals("عوده للخلف")) {
-      performGlobalAction(GLOBAL_ACTION_BACK);
-      toast("تم الرجوع");
+    String command = normalizeArabic(raw)
+      .replaceAll("[،,.!؟?؛:]+", " ")
+      .replaceAll("\\s+", " ").trim();
+
+    // تجاهل عبارات الاستئذان الشائعة في الكلام اليومي.
+    String[] polite = {"لو سمحت ", "من فضلك ", "ممكن ", "يا ريت "};
+    for (String p : polite) {
+      if (command.startsWith(p)) { command = command.substring(p.length()).trim(); break; }
+    }
+
+    if (command.matches("^(ارجع|رجوع|للخلف|ارجع للخلف|رجع للخلف|عوده للخلف|رجعني للخلف)$")) {
+      boolean ok = performGlobalAction(GLOBAL_ACTION_BACK);
+      toast(ok ? "تم الرجوع" : "تعذر تنفيذ الرجوع الآن");
       return true;
     }
-    if (command.equals("الرئيسيه") || command.equals("الشاشه الرئيسيه") ||
-        command.equals("افتح الشاشه الرئيسيه") || command.equals("اذهب للرئيسيه")) {
-      performGlobalAction(GLOBAL_ACTION_HOME);
-      toast("تم فتح الشاشة الرئيسية");
+    if (command.matches("^(الرئيسيه|الشاشه الرئيسيه|افتح الشاشه الرئيسيه|اذهب للرئيسيه|رجعني للرئيسيه|روح للرئيسيه|على الرئيسيه)$")) {
+      boolean ok = performGlobalAction(GLOBAL_ACTION_HOME);
+      toast(ok ? "تم فتح الشاشة الرئيسية" : "تعذر فتح الشاشة الرئيسية");
       return true;
     }
-    String[] searchPrefixes = {"ابحث عن كود ", "جيب كود ", "ابحثلي عن ", "ابحث عن ", "دور على "};
+    if (command.matches("^(افتح الاشعارات|نزل الاشعارات|ورجيني الاشعارات)$")) {
+      boolean ok = performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS);
+      toast(ok ? "فتحت الإشعارات" : "تعذر فتح الإشعارات");
+      return true;
+    }
+    if (command.matches("^(التطبيقات الاخيره|افتح التطبيقات الاخيره|عرض التطبيقات المفتوحه)$")) {
+      boolean ok = performGlobalAction(GLOBAL_ACTION_RECENTS);
+      toast(ok ? "عرضت التطبيقات الأخيرة" : "تعذر عرض التطبيقات الأخيرة");
+      return true;
+    }
+
+    String[] searchPrefixes = {"ابحث عن كود ", "جيب كود ", "ابحثلي عن ", "ابحث لي عن ", "ابحث عن ", "دور على "};
     for (String prefix : searchPrefixes) {
       if (command.startsWith(prefix)) {
         String query = command.substring(prefix.length()).trim();
@@ -129,15 +147,23 @@ public class Agent extends AccessibilityService {
         }
       }
     }
+
+    String[] prefixes = {
+      "افتح لي تطبيق ", "افتحلي تطبيق ", "افتح تطبيق ", "افتح برنامج ",
+      "افتحلي ", "افتح لي ", "افتح ", "بدي افتح ", "بدي شغل ",
+      "شغللي ", "شغلي ", "شغل ", "روح على ", "روح ع ", "انتقل الى ", "اذهب الى "
+    };
     String appName = null;
-    String[] prefixes = {"افتح ", "افتحلي ", "افتح لي ", "افتح تطبيق ", "افتح برنامج ", "بدي افتح ", "شغل ", "شغلي ", "شغللي ", "قم بفتح ", "روح على ", "روح لتطبيق ", "انتقل الى "};
     for (String prefix : prefixes) {
       if (command.startsWith(prefix)) {
         appName = command.substring(prefix.length()).trim();
         break;
       }
     }
-    if (appName != null) appName = appName.replaceFirst("^(تطبيق|برنامج)\\s+", "").trim();
+    if (appName != null) {
+      appName = appName.replaceFirst("^(تطبيق|برنامج)\\s+", "").trim();
+      appName = appName.replaceFirst("^(لو سمحت|من فضلك)\\s+", "").trim();
+    }
     if (appName == null || appName.isEmpty() || appName.length() > 48) return false;
     if (open(appName)) {
       toast("تم فتح " + appName);
@@ -409,24 +435,64 @@ public class Agent extends AccessibilityService {
   }
 
   boolean open(String name) {
-    String query = normalizeArabic(name);
+    String original = normalizeArabic(name);
+    String query = original;
     if (query.isEmpty()) return false;
-    // Common spoken aliases; matching remains local and uses the launchable apps list.
-    if (query.equals("واتساب") || query.equals("واتس") || query.equals("الواتساب")) query = "whatsapp";
-    else if (query.equals("كروم") || query.equals("جوجل كروم")) query = "chrome";
-    else if (query.equals("يوتيوب")) query = "youtube";
-    else if (query.equals("تيليجرام") || query.equals("تلغرام")) query = "telegram";
-    else if (query.equals("الكاميره") || query.equals("كاميرا")) query = "camera";
-    else if (query.equals("الاعدادات") || query.equals("ضبط")) query = "settings";
+
+    // فتح التطبيقات الشائعة عبر اسم الحزمة مباشرة أسرع وأكثر دقة من البحث في كل التطبيقات.
+    String[] packages = null;
+    if (query.equals("واتساب") || query.equals("واتس") || query.equals("الواتساب") || query.equals("واتس اب") || query.equals("whatsapp")) {
+      packages = new String[]{"com.whatsapp"};
+      query = "whatsapp";
+    } else if (query.equals("كروم") || query.equals("جوجل كروم") || query.equals("متصفح كروم") || query.equals("chrome")) {
+      packages = new String[]{"com.android.chrome"};
+      query = "chrome";
+    } else if (query.equals("يوتيوب") || query.equals("youtube")) {
+      packages = new String[]{"com.google.android.youtube"};
+      query = "youtube";
+    } else if (query.equals("تيليجرام") || query.equals("تلغرام") || query.equals("تليجرام") || query.equals("telegram")) {
+      packages = new String[]{"org.telegram.messenger"};
+      query = "telegram";
+    } else if (query.equals("الكاميره") || query.equals("كاميرا") || query.equals("الكاميرا") || query.equals("camera")) {
+      packages = new String[]{"com.android.camera", "com.transsion.camera", "com.mediatek.camera", "com.google.android.GoogleCamera"};
+      query = "camera";
+    } else if (query.equals("الاعدادات") || query.equals("ضبط") || query.equals("settings")) {
+      packages = new String[]{"com.android.settings"};
+      query = "settings";
+    } else if (query.equals("جيميل") || query.equals("gmail")) {
+      packages = new String[]{"com.google.android.gm"};
+      query = "gmail";
+    } else if (query.equals("خرائط") || query.equals("خرائط جوجل") || query.equals("maps")) {
+      packages = new String[]{"com.google.android.apps.maps"};
+      query = "maps";
+    } else if (query.equals("الصور") || query.equals("صور جوجل") || query.equals("google photos")) {
+      packages = new String[]{"com.google.android.apps.photos"};
+      query = "photos";
+    }
+
+    if (packages != null) {
+      for (String packageName : packages) {
+        Intent launch = getPackageManager().getLaunchIntentForPackage(packageName);
+        if (launch != null) {
+          try {
+            startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+          } catch (Exception ignored) {}
+        }
+      }
+    }
+
     Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
     for (ResolveInfo r : getPackageManager().queryIntentActivities(main, 0)) {
       String label = normalizeArabic(r.loadLabel(getPackageManager()).toString());
       String packageName = r.activityInfo.packageName.toLowerCase(Locale.ROOT);
-      if (!label.contains(query) && !packageName.contains(query)) continue;
+      if (!label.contains(original) && !packageName.contains(query) && !label.contains(query)) continue;
       Intent i = getPackageManager().getLaunchIntentForPackage(r.activityInfo.packageName);
       if (i == null) continue;
-      startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-      return true;
+      try {
+        startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        return true;
+      } catch (Exception ignored) {}
     }
     return false;
   }
