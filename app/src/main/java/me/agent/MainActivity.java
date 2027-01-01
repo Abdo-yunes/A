@@ -107,6 +107,7 @@ public class MainActivity extends Activity {
     button(controls, "🎙  الاستماع إلى أمر صوتي", () -> toggleVoice());
     button(controls, "▶  تنفيذ الأمر", () -> startTask());
     button(controls, "🧩  مركز المهارات — إضافة وإدارة", () -> startActivity(new Intent(this, SkillsActivity.class)));
+    button(controls, "🔎  البحث عن أكواد ومكتبات خارجية", () -> startActivity(new Intent(this, CodeSearchActivity.class)));
     page.addView(controls, marginBottom(18));
 
     TextView footer = text("تطوير عبد الرزاق", 13, 0xFF91A8C8, true);
