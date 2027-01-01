@@ -20,7 +20,6 @@ import android.widget.*;
 import android.speech.SpeechRecognizer;
 import android.speech.RecognizerIntent;
 import android.speech.RecognitionListener;
-import android.os.Bundle;
 import java.io.File;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.TextRecognition;
@@ -124,7 +123,7 @@ public class MainActivity extends Activity {
     footer.setGravity(Gravity.CENTER);
     footer.setPadding(0, dp(8), 0, dp(10));
     page.addView(footer);
-    TextView version = text("مساعدي  •  إصدار 2.0", 11, 0xFF607795, false);
+    TextView version = text("مساعدي  •  إصدار 2.2", 11, 0xFF607795, false);
     version.setGravity(Gravity.CENTER);
     page.addView(version);
 
